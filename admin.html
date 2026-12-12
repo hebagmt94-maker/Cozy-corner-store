@@ -1,25 +1,25 @@
 
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Cozy Corner - لوحة الإدارة</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:20px;font-family:Arial,sans-serif;background:#f7f3f5;color:#333}
+body{margin:0;padding:18px;font-family:Arial;background:#f7f3f5;color:#333}
 .container{max-width:650px;margin:auto}
 h1{text-align:center;color:#a65c78}
-.card{background:white;padding:20px;border-radius:15px;margin:15px 0;box-shadow:0 3px 12px #00000010}
+.card{background:white;padding:20px;border-radius:15px;margin:15px 0;box-shadow:0 3px 12px #0001}
 input,textarea,select{width:100%;padding:13px;margin:7px 0 14px;border:1px solid #ddd;border-radius:9px;font-size:15px}
 button{border:0;border-radius:9px;padding:12px 18px;background:#a65c78;color:white;font-size:15px;cursor:pointer;margin:4px}
-button.delete{background:#b83b3b}
-button.secondary{background:#666}
-.product{border:1px solid #eee;padding:12px;border-radius:10px;margin:10px 0}
-.product img{width:75px;height:75px;object-fit:cover;border-radius:8px;float:left}
+button:disabled{opacity:.5}
+.delete{background:#b83b3b}
+.secondary{background:#666}
+.product{border:1px solid #eee;padding:12px;border-radius:10px;margin:10px 0;overflow:auto}
+.product img{width:75px;height:75px;object-fit:cover;border-radius:8px;float:left;margin-left:10px}
 .hidden{display:none}
-small{color:#777}
+.message{font-size:14px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -32,7 +32,7 @@ small{color:#777}
 <input id="email" type="email" placeholder="البريد الإلكتروني">
 <input id="password" type="password" placeholder="كلمة المرور">
 <button id="loginBtn">دخول</button>
-<p id="loginMessage"></p>
+<p id="loginMessage" class="message"></p>
 </div>
 
 <div id="adminBox" class="hidden">
@@ -49,12 +49,11 @@ small{color:#777}
 <option value="منزل">مستلزمات منزلية</option>
 <option value="أخرى">أخرى</option>
 </select>
-<input id="image" type="url" placeholder="رابط صورة المنتج">
-<textarea id="description" placeholder="وصف المنتج (اختياري)"></textarea>
+<input id="image" type="url" placeholder="رابط صورة المنتج - اختياري">
+<textarea id="description" placeholder="وصف المنتج - اختياري"></textarea>
 <button id="saveBtn">حفظ المنتج</button>
 <button id="cancelBtn" class="secondary hidden">إلغاء التعديل</button>
-<p><small>لإضافة صورة، الصق رابط صورة مباشر يبدأ بـ https://</small></p>
-<p id="saveMessage"></p>
+<p id="saveMessage" class="message"></p>
 </div>
 
 <div class="card">
@@ -66,110 +65,132 @@ small{color:#777}
 </div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+
 import {
- getFirestore, collection, addDoc, getDocs, updateDoc,
- deleteDoc, doc, onSnapshot, serverTimestamp
+ getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,
+ onSnapshot,serverTimestamp
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
 import {
- getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
+ getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 
-const firebaseConfig = {
- apiKey: "AIzaSyCSfkg4t9bqIIEBzUh1DkEy_2lVLevgE50",
- authDomain: "cozy-corner-6979a.firebaseapp.com",
- projectId: "cozy-corner-6979a",
- storageBucket: "cozy-corner-6979a.firebasestorage.app",
- messagingSenderId: "990553033088",
- appId: "1:990553033088:web:6c10c5c519a69a1bc01965",
- measurementId: "G-9SBJS7JD8Z"
+const firebaseConfig={
+ apiKey:"AIzaSyCSfkg4t9bqIIEBzUh1DkEy_2lVLevgE50",
+ authDomain:"cozy-corner-6979a.firebaseapp.com",
+ projectId:"cozy-corner-6979a",
+ storageBucket:"cozy-corner-6979a.firebasestorage.app",
+ messagingSenderId:"990553033088",
+ appId:"1:990553033088:web:6c10c5c519a69a1bc01965",
+ measurementId:"G-9SBJS7JD8Z"
 };
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-const auth = getAuth(app);
-const productsRef = collection(db,"Products");
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const auth=getAuth(app);
+const productsRef=collection(db,"Products");
 
-const $ = id => document.getElementById(id);
-let editingId = null;
-let unsubscribe = null;
+const $=id=>document.getElementById(id);
+let editingId=null;
+let unsubscribe=null;
 
-$("loginBtn").onclick = async () => {
- $("loginMessage").textContent = "جاري تسجيل الدخول...";
- try {
-  await signInWithEmailAndPassword(auth,$("email").value.trim(),$("password").value);
-  $("loginMessage").textContent = "";
- } catch(e) {
-  $("loginMessage").textContent = "تعذر الدخول. تأكد من البريد وكلمة المرور.";
+$("loginBtn").onclick=async()=>{
+ $("loginMessage").textContent="جاري تسجيل الدخول...";
+ $("loginBtn").disabled=true;
+ try{
+  await signInWithEmailAndPassword(
+   auth,$("email").value.trim(),$("password").value
+  );
+  $("loginMessage").textContent="";
+ }catch(e){
+  $("loginMessage").textContent="خطأ في الدخول: "+e.code+" - "+e.message;
+ }finally{
+  $("loginBtn").disabled=false;
  }
 };
 
-onAuthStateChanged(auth,user => {
- if(user && user.email?.toLowerCase() === "heba.gmt94@gmail.com") {
+onAuthStateChanged(auth,user=>{
+ if(user && user.email?.toLowerCase()==="heba.gmt94@gmail.com"){
   $("loginBox").classList.add("hidden");
   $("adminBox").classList.remove("hidden");
-  if(!unsubscribe) listenProducts();
- } else {
+  if(!unsubscribe)listenProducts();
+ }else{
   if(unsubscribe){unsubscribe();unsubscribe=null;}
   $("adminBox").classList.add("hidden");
   $("loginBox").classList.remove("hidden");
-  if(user) signOut(auth);
+  if(user)signOut(auth);
  }
 });
 
 function listenProducts(){
- unsubscribe = onSnapshot(productsRef,snapshot => {
-  $("productsList").innerHTML = "";
+ $("productsList").textContent="جاري تحميل المنتجات...";
+ unsubscribe=onSnapshot(productsRef,snapshot=>{
+  $("productsList").innerHTML="";
   if(snapshot.empty){
-   $("productsList").textContent = "لا توجد منتجات حالياً.";
+   $("productsList").textContent="لا توجد منتجات حالياً.";
    return;
   }
-  snapshot.forEach(item => {
-   const p = item.data();
-   const name = p.Name || p.name || "منتج بدون اسم";
-   const price = p.Price ?? p.price ?? 0;
-   const category = p.Category || p.category || "";
-   const image = p.Image || p.image || "";
-   const div = document.createElement("div");
-   div.className = "product";
-   const img = document.createElement("img");
-   img.src = image;
-   img.alt = name;
-   img.onerror = () => img.style.display="none";
-   const title = document.createElement("strong");
-   title.textContent = name;
-   const details = document.createElement("p");
-   details.textContent = `${price} د.ل - ${category}`;
-   const edit = document.createElement("button");
-   edit.textContent = "تعديل";
-   edit.onclick = () => editProduct(item.id,p);
-   const del = document.createElement("button");
-   del.textContent = "حذف";
-   del.className = "delete";
-   del.onclick = () => removeProduct(item.id);
-   div.append(img,title,details,edit,del);
+
+  snapshot.forEach(item=>{
+   const p=item.data();
+   const name=p.Name||p.name||"منتج بدون اسم";
+   const price=p.Price??p.price??0;
+   const category=p.Category||p.category||"";
+   const image=p.Image||p.image||"";
+
+   const div=document.createElement("div");
+   div.className="product";
+
+   if(image){
+    const img=document.createElement("img");
+    img.src=image;
+    img.alt=name;
+    img.onerror=()=>img.style.display="none";
+    div.append(img);
+   }
+
+   const title=document.createElement("strong");
+   title.textContent=name;
+
+   const details=document.createElement("p");
+   details.textContent=price+" د.ل - "+category;
+
+   const edit=document.createElement("button");
+   edit.textContent="تعديل";
+   edit.onclick=()=>editProduct(item.id,p);
+
+   const del=document.createElement("button");
+   del.textContent="حذف";
+   del.className="delete";
+   del.onclick=()=>removeProduct(item.id);
+
+   div.append(title,details,edit,del);
    $("productsList").append(div);
   });
+ },error=>{
+  $("productsList").textContent="خطأ تحميل المنتجات: "+error.code+" - "+error.message;
  });
 }
 
-$("saveBtn").onclick = async () => {
- const name = $("name").value.trim();
- const price = Number($("price").value);
- const category = $("category").value;
- const image = $("image").value.trim();
- const description = $("description").value.trim();
+$("saveBtn").onclick=async()=>{
+ const name=$("name").value.trim();
+ const price=Number($("price").value);
+ const category=$("category").value;
+ const image=$("image").value.trim();
+ const description=$("description").value.trim();
 
- if(!name || $("price").value === "" || !Number.isFinite(price) || price < 0 || !category){
-  $("saveMessage").textContent = "اكتب اسم المنتج والسعر واختار القسم.";
-  return;
- }
- if(image && !/^https?:\/\//i.test(image)){
-  $("saveMessage").textContent = "رابط الصورة غير صحيح.";
+ if(!name||$("price").value===""||!Number.isFinite(price)||price<0||!category){
+  $("saveMessage").textContent="اكتب اسم المنتج والسعر واختار القسم.";
   return;
  }
 
- const data = {
+ if(image&&!/^https?:\/\//i.test(image)){
+  $("saveMessage").textContent="رابط الصورة غير صحيح.";
+  return;
+ }
+
+ const data={
   Name:name,
   Price:price,
   Category:category,
@@ -177,33 +198,35 @@ $("saveBtn").onclick = async () => {
   Description:description
  };
 
- $("saveBtn").disabled = true;
- $("saveMessage").textContent = "جاري الحفظ...";
- try {
+ $("saveBtn").disabled=true;
+ $("saveMessage").textContent="جاري الحفظ...";
+
+ try{
   if(editingId){
    await updateDoc(doc(db,"Products",editingId),data);
-  } else {
-   data.CreatedAt = serverTimestamp();
+  }else{
+   data.CreatedAt=serverTimestamp();
    await addDoc(productsRef,data);
   }
+
   resetForm();
-  $("saveMessage").textContent = "تم حفظ المنتج بنجاح ❤️";
- } catch(e) {
-  console.error(e);
-  $("saveMessage").textContent = "خطأ: " + e.code + " - " + e.message;
-}
- } finally {
-  $("saveBtn").disabled = false;
+  $("saveMessage").textContent="تم حفظ المنتج بنجاح ❤️";
+
+ }catch(e){
+  console.error("Firestore save error:",e);
+  $("saveMessage").textContent="خطأ: "+(e.code||"غير معروف")+" - "+e.message;
+ }finally{
+  $("saveBtn").disabled=false;
  }
 };
 
 function editProduct(id,p){
  editingId=id;
- $("name").value=p.Name || p.name || "";
- $("price").value=p.Price ?? p.price ?? "";
- $("category").value=p.Category || p.category || "";
- $("image").value=p.Image || p.image || "";
- $("description").value=p.Description || p.description || "";
+ $("name").value=p.Name||p.name||"";
+ $("price").value=p.Price??p.price??"";
+ $("category").value=p.Category||p.category||"";
+ $("image").value=p.Image||p.image||"";
+ $("description").value=p.Description||p.description||"";
  $("formTitle").textContent="تعديل المنتج";
  $("saveBtn").textContent="حفظ التعديلات";
  $("cancelBtn").classList.remove("hidden");
@@ -211,11 +234,11 @@ function editProduct(id,p){
 }
 
 async function removeProduct(id){
- if(!confirm("هل أنت متأكد من حذف هذا المنتج؟")) return;
- try {
+ if(!confirm("هل أنت متأكد من حذف هذا المنتج؟"))return;
+ try{
   await deleteDoc(doc(db,"Products",id));
- } catch(e) {
-  alert("تعذر الحذف. تأكد من تسجيل الدخول.");
+ }catch(e){
+  alert("خطأ في الحذف: "+e.code+" - "+e.message);
  }
 }
 
