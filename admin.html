@@ -189,7 +189,9 @@ $("saveBtn").onclick = async () => {
   resetForm();
   $("saveMessage").textContent = "تم حفظ المنتج بنجاح ❤️";
  } catch(e) {
-  $("saveMessage").textContent = "حدث خطأ أثناء الحفظ. تأكد من تسجيل الدخول وقواعد Firestore.";
+  console.error(e);
+  $("saveMessage").textContent = "خطأ: " + e.code + " - " + e.message;
+}
  } finally {
   $("saveBtn").disabled = false;
  }
