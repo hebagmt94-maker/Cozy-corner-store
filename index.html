@@ -13,7 +13,6 @@ body{font-family:Arial,sans-serif;background:#faf8f5}
 button{cursor:pointer}
 </style>
 </head>
-
 <body>
 
 <header class="bg-white p-4 shadow flex justify-between items-center">
@@ -36,41 +35,31 @@ button{cursor:pointer}
 <button onclick="filterProducts('حقائب')" class="bg-white px-4 py-2 rounded-full">حقائب</button>
 <button onclick="filterProducts('أحذية')" class="bg-white px-4 py-2 rounded-full">أحذية</button>
 <button onclick="filterProducts('إكسسوارات')" class="bg-white px-4 py-2 rounded-full">إكسسوارات</button>
+<button onclick="filterProducts('منزل')" class="bg-white px-4 py-2 rounded-full">منزل</button>
+<button onclick="filterProducts('أخرى')" class="bg-white px-4 py-2 rounded-full">أخرى</button>
 </div>
 
-<div id="products" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
-
+<div id="products" class="grid grid-cols-2 md:grid-cols-3 gap-4">
+<p class="col-span-full text-center text-gray-500">جاري تحميل المنتجات...</p>
+</div>
 </main>
 
 <div id="cartBox" class="hidden fixed inset-0 bg-black/50 z-50 p-4 overflow-y-auto">
 <div class="bg-white rounded-2xl p-5 max-w-md mx-auto mt-5 mb-5">
-
 <h2 class="text-xl font-bold mb-4">سلة المشتريات 🛍️</h2>
-
 <div id="cartItems"></div>
-
 <div class="font-bold text-lg mt-4">
 الإجمالي: <span id="total">0</span> د.ل
 </div>
-
 <hr class="my-4">
-
 <h3 class="font-bold mb-3">بيانات التوصيل</h3>
-
 <input id="customerName" type="text" placeholder="اسم الزبون" class="border rounded-lg p-3 w-full mb-3">
-
 <input id="customerPhone" type="tel" placeholder="رقم هاتف الزبون" class="border rounded-lg p-3 w-full mb-3">
-
 <textarea id="customerAddress" placeholder="عنوان التوصيل والمدينة" class="border rounded-lg p-3 w-full mb-3"></textarea>
-
 <button onclick="orderWhatsApp()" class="bg-green-600 text-white w-full p-3 rounded-xl mt-2">
 إرسال الطلب عبر واتساب
 </button>
-
-<button onclick="hideCart()" class="w-full p-3 mt-2">
-إغلاق
-</button>
-
+<button onclick="hideCart()" class="w-full p-3 mt-2">إغلاق</button>
 </div>
 </div>
 
@@ -78,167 +67,175 @@ button{cursor:pointer}
 © Cozy Corner - جميع الحقوق محفوظة
 </footer>
 
-<script>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+import {
+ getFirestore,collection,onSnapshot
+} from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
-const WHATSAPP_NUMBER = "218940039395";
+const firebaseConfig={
+ apiKey:"AIzaSyCSfkg4t9bqIIEBzUh1DkEy_2lVLevgE50",
+ authDomain:"cozy-corner-6979a.firebaseapp.com",
+ projectId:"cozy-corner-6979a",
+ storageBucket:"cozy-corner-6979a.firebasestorage.app",
+ messagingSenderId:"990553033088",
+ appId:"1:990553033088:web:6c10c5c519a69a1bc01965",
+ measurementId:"G-9SBJS7JD8Z"
+};
 
-const products = [
-{
-id:1,
-name:"حقيبة أنيقة",
-category:"حقائب",
-price:120,
-image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=500"
-},
-{
-id:2,
-name:"حذاء نسائي",
-category:"أحذية",
-price:150,
-image:"https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=500"
-},
-{
-id:3,
-name:"إطلالة ناعمة",
-category:"ملابس",
-price:180,
-image:"https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500"
-},
-{
-id:4,
-name:"إكسسوار أنيق",
-category:"إكسسوارات",
-price:45,
-image:"https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=500"
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const productsRef=collection(db,"Products");
+
+const WHATSAPP_NUMBER="218940039395";
+
+let products=[];
+let cart=[];
+let current="الكل";
+
+const $=id=>document.getElementById(id);
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[char]));
 }
-];
 
-let cart = [];
-let current = "الكل";
+function safeImage(value){
+ const url=String(value||"").trim();
+ return /^https?:\/\//i.test(url)?escapeHTML(url):"";
+}
 
 function render(){
+ const container=$("products");
+ const items=products.filter(p=>
+  current==="الكل"||p.category===current
+ );
 
-let items = products.filter(p =>
-current === "الكل" || p.category === current
-);
+ if(items.length===0){
+  container.innerHTML='<p class="col-span-full text-center text-gray-500 p-8">لا توجد منتجات في هذا القسم حالياً.</p>';
+  return;
+ }
 
-document.getElementById("products").innerHTML =
-items.map(p => `
-<div class="card">
-<img src="${p.image}" class="w-full h-48 object-cover">
-<div class="p-3">
-<h3 class="font-bold">${p.name}</h3>
-<p class="text-gray-500 text-sm">${p.category}</p>
-<p class="gold font-bold my-2">${p.price} د.ل</p>
-<button onclick="addCart(${p.id})"
-class="bg-amber-700 text-white w-full p-2 rounded-lg">
-أضيفي للسلة
-</button>
-</div>
-</div>
-`).join("");
-
+ container.innerHTML=items.map(p=>{
+  const image=safeImage(p.image);
+  return `
+   <div class="card">
+    ${image
+     ? `<img src="${image}" alt="${escapeHTML(p.name)}" class="w-full h-48 object-cover" onerror="this.style.display='none'">`
+     : `<div class="w-full h-48 bg-amber-50 flex items-center justify-center text-gray-400">لا توجد صورة</div>`
+    }
+    <div class="p-3">
+     <h3 class="font-bold">${escapeHTML(p.name)}</h3>
+     <p class="text-gray-500 text-sm">${escapeHTML(p.category)}</p>
+     <p class="gold font-bold my-2">${Number(p.price).toLocaleString("en-US")} د.ل</p>
+     <button onclick="addCart('${p.id}')" class="bg-amber-700 text-white w-full p-2 rounded-lg">
+      أضيفي للسلة
+     </button>
+    </div>
+   </div>
+  `;
+ }).join("");
 }
 
 function filterProducts(category){
-current = category;
-render();
+ current=category;
+ render();
 }
+window.filterProducts=filterProducts;
 
 function addCart(id){
-
-let product = products.find(p => p.id === id);
-
-cart.push(product);
-
-document.getElementById("count").textContent = cart.length;
-
+ const product=products.find(p=>p.id===id);
+ if(!product)return;
+ cart.push(product);
+ $("count").textContent=cart.length;
 }
+window.addCart=addCart;
 
 function showCart(){
+ $("cartBox").classList.remove("hidden");
+ const items=$("cartItems");
 
-document.getElementById("cartBox").classList.remove("hidden");
+ if(cart.length===0){
+  items.textContent="السلة فارغة";
+ }else{
+  items.innerHTML=cart.map((p,i)=>`
+   <div class="flex justify-between border-b py-2 gap-2">
+    <span>${escapeHTML(p.name)} - ${Number(p.price)} د.ل</span>
+    <button onclick="removeCart(${i})" class="text-red-600">حذف</button>
+   </div>
+  `).join("");
+ }
 
-let items = document.getElementById("cartItems");
-
-if(cart.length === 0){
-
-items.innerHTML = "السلة فارغة";
-
-}else{
-
-items.innerHTML = cart.map((p,i) => `
-<div class="flex justify-between border-b py-2 gap-2">
-<span>${p.name} - ${p.price} د.ل</span>
-<button onclick="removeCart(${i})" class="text-red-600">حذف</button>
-</div>
-`).join("");
-
+ $("total").textContent=cart.reduce((sum,p)=>sum+Number(p.price),0);
 }
-
-let total = cart.reduce((sum,p) => sum + p.price,0);
-
-document.getElementById("total").textContent = total;
-
-}
+window.showCart=showCart;
 
 function removeCart(index){
-
-cart.splice(index,1);
-
-document.getElementById("count").textContent = cart.length;
-
-showCart();
-
+ cart.splice(index,1);
+ $("count").textContent=cart.length;
+ showCart();
 }
+window.removeCart=removeCart;
 
 function hideCart(){
-
-document.getElementById("cartBox").classList.add("hidden");
-
+ $("cartBox").classList.add("hidden");
 }
+window.hideCart=hideCart;
 
 function orderWhatsApp(){
+ if(cart.length===0){
+  alert("السلة فارغة");
+  return;
+ }
 
-if(cart.length === 0){
-alert("السلة فارغة");
-return;
+ const name=$("customerName").value.trim();
+ const phone=$("customerPhone").value.trim();
+ const address=$("customerAddress").value.trim();
+
+ if(!name||!phone||!address){
+  alert("يرجى إدخال الاسم ورقم الهاتف والعنوان");
+  return;
+ }
+
+ const total=cart.reduce((sum,p)=>sum+Number(p.price),0);
+
+ let message="السلام عليكم، نبي نطلب من متجر Cozy Corner:\n\nالمنتجات:\n";
+
+ cart.forEach((p,i)=>{
+  message+=(i+1)+"- "+p.name+" - "+p.price+" د.ل\n";
+ });
+
+ message+="\nالإجمالي: "+total+" د.ل";
+ message+="\n\nاسم الزبون: "+name;
+ message+="\nرقم الهاتف: "+phone;
+ message+="\nعنوان التوصيل: "+address;
+
+ const url="https://wa.me/"+WHATSAPP_NUMBER+"?text="+encodeURIComponent(message);
+ window.open(url,"_blank");
 }
+window.orderWhatsApp=orderWhatsApp;
 
-let name = document.getElementById("customerName").value.trim();
-let phone = document.getElementById("customerPhone").value.trim();
-let address = document.getElementById("customerAddress").value.trim();
-
-if(!name || !phone || !address){
-alert("يرجى إدخال الاسم ورقم الهاتف والعنوان");
-return;
-}
-
-let total = cart.reduce((sum,p) => sum + p.price,0);
-
-let message =
-"السلام عليكم، نبي نطلب من متجر Cozy Corner:%0A";
-
-message += "%0Aالمنتجات:%0A";
-
-cart.forEach((p,i) => {
-message += (i+1) + "- " + p.name + " - " + p.price + " د.ل%0A";
+// تحميل المنتجات مباشرة من Firebase
+onSnapshot(productsRef,snapshot=>{
+ products=snapshot.docs.map(item=>{
+  const p=item.data();
+  return {
+   id:item.id,
+   name:p.Name||p.name||"منتج بدون اسم",
+   price:Number(p.Price??p.price??0),
+   category:p.Category||p.category||"أخرى",
+   image:p.Image||p.image||"",
+   description:p.Description||p.description||""
+  };
+ });
+ render();
+},error=>{
+ console.error("Firebase error:",error);
+ $("products").innerHTML=
+  '<p class="col-span-full text-center text-red-600 p-8">تعذر تحميل المنتجات. حاول تحديث الصفحة.</p>';
 });
 
-message += "%0Aالإجمالي: " + total + " د.ل";
-message += "%0A%0Aاسم الزبون: " + name;
-message += "%0Aرقم الهاتف: " + phone;
-message += "%0Aعنوان التوصيل: " + address;
-
-let url = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(message);
-
-window.open(url,"_blank");
-
-}
-
-render();
-
 </script>
-
 </body>
 </html>
