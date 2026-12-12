@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cozy Corner | متجر الأناقة</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#faf8f5}
+.gold{color:#a77938}
+.card{background:white;border-radius:16px;overflow:hidden;box-shadow:0 2px 12px #0000000d}
+button{cursor:pointer}
+</style>
+</head>
+<body>
+<header class="bg-white p-4 shadow flex justify-between items-center">
+<h1 class="text-2xl font-bold gold">Cozy Corner</h1>
+<button onclick="showCart()" class="bg-amber-700 text-white px-4 py-2 rounded-full">السلة 🛍️ <span id="count">0</span></button>
+</header>
+
+<section class="text-center p-8 bg-amber-50">
+<h2 class="text-3xl font-bold mb-3">أناقتك تبدأ من هنا</h2>
+<p class="text-gray-600">اختاري أجمل إطلالاتك من Cozy Corner</p>
+</section>
+
+<main class="max-w-5xl mx-auto p-4">
+<div class="flex gap-2 overflow-x-auto py-4">
+<button onclick="filterProducts('الكل')" class="bg-amber-700 text-white px-4 py-2 rounded-full">الكل</button>
+<button onclick="filterProducts('ملابس')" class="bg-white px-4 py-2 rounded-full">ملابس</button>
+<button onclick="filterProducts('حقائب')" class="bg-white px-4 py-2 rounded-full">حقائب</button>
+<button onclick="filterProducts('أحذية')" class="bg-white px-4 py-2 rounded-full">أحذية</button>
+<button onclick="filterProducts('إكسسوارات')" class="bg-white px-4 py-2 rounded-full">إكسسوارات</button>
+</div>
+
+<div id="products" class="grid grid-cols-2 md:grid-cols-3 gap-4"></div>
+</main>
+
+<div id="cartBox" class="hidden fixed inset-0 bg-black/50 z-50 p-4">
+<div class="bg-white rounded-2xl p-5 max-w-md mx-auto mt-10">
+<h2 class="text-xl font-bold mb-4">سلة المشتريات</h2>
+<div id="cartItems"></div>
+<button onclick="orderWhatsApp()" class="bg-green-600 text-white w-full p-3 rounded-xl mt-4">إرسال الطلب عبر واتساب</button>
+<button onclick="hideCart()" class="w-full p-3 mt-2">إغلاق</button>
+</div>
+</div>
+
+<footer class="text-center p-8 text-gray-500">© Cozy Corner - جميع الحقوق محفوظة</footer>
+
+<script>
+const products=[
+{id:1,name:"حقيبة أنيقة",category:"حقائب",price:120,image:"https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=500"},
+{id:2,name:"حذاء نسائي",category:"أحذية",price:150,image:"https://images.unsplash.com/photo-1543163521-1bf539c55dd2?w=500"},
+{id:3,name:"إطلالة ناعمة",category:"ملابس",price:180,image:"https://images.unsplash.com/photo-1483985988355-763728e1935b?w=500"},
+{id:4,name:"إكسسوار أنيق",category:"إكسسوارات",price:45,image:"https://images.unsplash.com/photo-1611652022419-a9419f74343d?w=500"}
+];
+let cart=[];
+let current="الكل";
+
+function render(){
+let items=products.filter(p=>current==="الكل"||p.category===current);
+document.getElementById("products").innerHTML=items.map(p=>`
+<div class="card">
+<img src="${p.image}" class="w-full h-48 object-cover">
+<div class="p-3">
+<h3 class="font-bold">${p.name}</h3>
+<p class="text-gray-500 text-sm">${p.category}</p>
+<p class="gold font-bold my-2">${p.price} د.ل</p>
+<button onclick="addCart(${p.id})" class="bg-amber-700 text-white w-full p-2 rounded-lg">أضيفي للسلة</button>
+</div></div>`).join("");
+}
+function filterProducts(c){current=c;render()}
+function addCart(id){cart.push(products.find(p=>p.id===id));document.getElementById("count").textContent=cart.length}
+function showCart(){
+document.getElementById("cartBox").classList.remove("hidden");
+document.getElementById("cartItems").innerHTML=cart.length?cart.map(p=>`<p class="border-b py-2">${p.name} - ${p.price} د.ل</p>`).join(""):"السلة فارغة";
+}
+function hideCart(){document.getElementById("cartBox").classList.add("hidden")}
+function orderWhatsApp(){
+if(!cart.length){alert("السلة فارغة");return}
+let msg="السلام عليكم، نبي نطلب:%0A"+cart.map(p=>p.name+" - "+p.price+" د.ل").join("%0A");
+window.open("https://wa.me/?text="+msg,"_blank");
+}
+render();
+</script>
+</body>
+</html>
